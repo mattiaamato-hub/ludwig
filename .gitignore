@@ -1,0 +1,20 @@
+# Ambienti Python e cache locali
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Risultati generati e registrazioni
+/output/
+*.wav
+*.flac
+*.aiff
+*.aif
+*.mp3
+*.m4a
+*.ogg
+
+# Materiali locali
+/LEGGIMI_live.txt
+PRIN_feature_e_run_live.pptx
