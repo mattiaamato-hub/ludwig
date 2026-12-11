@@ -2,6 +2,8 @@
 
 Il motore analizza l’audio di un microfono o di un’interfaccia, oppure riproduce un WAV e lo analizza seguendo il clock di uscita. Calcola RMS, centroide e spread spettrali, onset strength, attack rate, majorness e key clarity. Salva i risultati in CSV e li invia via OSC a ricevitori come TouchDesigner e Unreal Engine.
 
+Questa variante aggiunge beat tracking causale e D-REX sugli intervalli tra attacchi. Vedi la [guida al ritmo live](README_RITMO.md) per i comandi e le uscite OSC.
+
 ## Installazione
 
 Apri un terminale nella cartella che contiene questo README. Usa Python 3.13 e un ambiente virtuale dedicato.
@@ -83,3 +85,4 @@ python -m prin_features.f0_live --monophonic --input "voce.wav" --out output/f0_
 
 - [Protocolli delle feature](docs/) con definizioni, parametri e riferimenti.
 - [Guida a D-REX nel motore live/WAV](LIVE_DREX_GUIDA.md) e [dettagli del modello](DREX_GUIDA.md).
+
