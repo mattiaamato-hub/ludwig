@@ -4,6 +4,7 @@ import threading
 import time
 
 from live_fast import RealtimeFeatureSession
+from rhythm_live import LiveRhythm
 
 
 GROUPS = {'rms': ['rms'],
@@ -18,7 +19,7 @@ class AsyncFeatureSession:
     Workers are threads, so CPU/OS contention can still cause occasional latency.
     There is no wait for another group's output. D-REX is not run in these workers.
     """
-    def __init__(self, sr, channels, features=None):
+    def __init__(self, sr, channels, features=None, *, rhythm=False):
         selected = [f for group in GROUPS.values() for f in group] if features is None else list(features)
         if not selected or len(selected) != len(set(selected)) or any(
                 f not in [name for group in GROUPS.values() for name in group] for f in selected):
@@ -34,6 +35,7 @@ class AsyncFeatureSession:
         self.results = queue.Queue()
         self.stopping = threading.Event()
         self.threads = []
+        self.rhythm = LiveRhythm() if rhythm else None
         for group, names in GROUPS.items():
             names = [name for name in names if name in selected]
             if not names:
@@ -62,6 +64,8 @@ class AsyncFeatureSession:
                     continue
                 started = time.perf_counter()
                 rows = session.push(block)
+                if group == 'onsets' and self.rhythm is not None:
+                    rows.extend(self.rhythm.push(rows))
                 elapsed = (time.perf_counter()-started)*1000
                 self.results.put((group, session.total_samples, rows, elapsed))
         except Exception as exc:

@@ -6,6 +6,7 @@ import sys
 import time
 
 from drex_core import CalibratedDrex, CausalBinner, SCHEMA
+from rhythm_live import INTERVAL_FIELDS
 
 
 def _model_worker(inputs, outputs, features, config):
@@ -42,9 +43,12 @@ class DrexBridge:
             CalibratedDrex(**self.config)
         from drex_core import GaussianDrex
         GaussianDrex(hazard=hazard, memory=memory, noise=noise, predscale=predscale)
-        self.binners = {feature: CausalBinner(feature, interval) for feature in features}
+        self.binners = {feature: CausalBinner(feature, interval) for feature in features
+                        if feature != 'attack_intervals'}
         self.interval = interval
         self.schemas = {'drex_'+name: SCHEMA for name in features}
+        if 'attack_intervals' in features:
+            self.schemas['drex_attack_intervals'] = SCHEMA + INTERVAL_FIELDS
         self.context = mp.get_context('spawn')
         self.inputs = self.context.Queue(maxsize=512)
         self.outputs = self.context.Queue(maxsize=1024)
@@ -95,6 +99,8 @@ class DrexBridge:
                 if feature in self.binners:
                     for row in self.binners[feature].push(message['row']):
                         self._submit(feature, row)
+                elif feature == 'attack_intervals' and feature in self.features:
+                    self._submit(feature, message['row'])
         except Exception as exc:
             self._fail(f'Invalid causal input: {exc}')
 

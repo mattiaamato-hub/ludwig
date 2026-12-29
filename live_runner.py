@@ -28,7 +28,8 @@ def main(*, capture=False):
     p.add_argument('--no-osc', action='store_true')
     p.add_argument('--no-drex', action='store_true')
     p.add_argument('--drex-ms', type=float, default=100)
-    p.add_argument('--drex-features', nargs='+', choices=['rms', 'centroid', 'onset_strength'])
+    p.add_argument('--drex-features', nargs='+', choices=['rms', 'centroid', 'onset_strength', 'attack_intervals'])
+    p.add_argument('--no-rhythm', action='store_true', help='Disable beat and inter-onset interval extraction')
     p.add_argument('--drex-warmup', type=int, default=20)
     p.add_argument('--drex-memory', type=int, default=200)
     p.add_argument('--drex-hazard', type=float, default=.01)
@@ -79,11 +80,16 @@ def main(*, capture=False):
     from prin_features.rms import read_audio
     from prin_features.live_session import output_schemas
     from live_workers import AsyncFeatureSession, GROUPS
+    from drex_core import SCHEMA
+    from rhythm_live import BEAT_FIELDS, INTERVAL_FIELDS, LiveRhythm
     supported = [name for group in GROUPS.values() for name in group]
     selected = supported if args.features is None else list(args.features)
     if not selected or len(set(selected)) != len(selected) or any(name not in supported for name in selected):
         p.error('Select distinct supported features: '+', '.join(supported))
     available = [f for f in ('rms', 'centroid', 'onset_strength') if f in selected]
+    rhythm = not args.no_rhythm and {'onset_strength', 'attack_rate'}.issubset(selected)
+    if rhythm:
+        available.append('attack_intervals')
     model_features = available if args.drex_features is None else args.drex_features
     if len(set(model_features)) != len(model_features) or any(f not in available for f in model_features):
         p.error('D-REX inputs must be distinct selected audio features')
@@ -111,10 +117,13 @@ def main(*, capture=False):
     check = sd.check_output_settings if playback else sd.check_input_settings
     check(device=device, samplerate=sr, channels=channels, dtype='float32')
 
-    session = AsyncFeatureSession(sr, channels, selected)
+    session = AsyncFeatureSession(sr, channels, selected, rhythm=rhythm)
     names = list(session.streams)
     if 'attack_rate' in names: names.append('detected_attacks')
     schemas = output_schemas(channels)
+    if rhythm:
+        names.extend(['beat', 'attack_intervals'])
+        schemas.update(beat=BEAT_FIELDS, attack_intervals=SCHEMA[:6] + ['state'] + SCHEMA[11:13] + INTERVAL_FIELDS)
     bridge = relay = publisher = osc = None
     model_rows = queue.Queue(maxsize=1024)
     blocks = queue.Queue(maxsize=128)
@@ -133,6 +142,13 @@ def main(*, capture=False):
                 'execution': 'shared runner; independent feature-group workers; no output barrier',
                 'clock_limit': 'Device timestamps; acoustic latency not measured',
                 'tail_policy': 'Complete frames only; no terminal resampler flush'}
+    metadata['rhythm'] = {'enabled': rhythm, 'causal': True,
+                          'tempo_range_bpm': [LiveRhythm.bpm_min, LiveRhythm.bpm_max],
+                          'history_seconds': LiveRhythm.window_seconds,
+                          'tempo_update_seconds': LiveRhythm.update_seconds,
+                          'periodicity_min': LiveRhythm.periodicity_min,
+                          'interval_units': 'beat phase difference between consecutive detected attacks',
+                          'drex_step': 'one per attack interval; hazard per observation'}
     meta_path = folder/'metadata.json'
 
     def callback(data, frames, timing, status):

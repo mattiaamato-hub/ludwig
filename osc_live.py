@@ -58,6 +58,7 @@ class OscSender:
         self.gaps_ms = []
         self.max_packet_bytes = 0
         self.events = deque()
+        self.beats = deque()
         self.sent_events = 0
         self.last_audio_seconds = 0.0
 
@@ -66,6 +67,8 @@ class OscSender:
             self.state = snapshot
             self.events.extend(item['row'] for item in messages
                                if item['feature'] == 'detected_attacks')
+            self.beats.extend(item['row'] for item in messages
+                              if item['feature'] == 'beat' and item['row']['state'] == 'valid')
 
     def send_once(self, audio_seconds, status=None):
         audio_seconds = max(self.last_audio_seconds, audio_seconds)
@@ -74,6 +77,9 @@ class OscSender:
             events = []
             while self.events and float(self.events[0]['confirmation_time_seconds']) <= audio_seconds + 1e-8:
                 events.append(self.events.popleft())
+            beats = []
+            while self.beats and self.beats[0]['confirmation_time_seconds'] <= audio_seconds + 1e-8:
+                beats.append(self.beats.popleft())
         messages = [('/prin/seq', self.sent), ('/prin/time', float(audio_seconds)),
                     ('/prin/status', status or snapshot['status']),
                     ('/prin/interval_ms', float(self.interval * 1000))]
@@ -104,7 +110,7 @@ class OscSender:
                 field_valid = value is not None
                 # Unknown/missing values clear the channel; validity distinguishes zero.
                 if value is None:
-                    value = '' if field in ('state', 'key_mode', 'tonal_center') else 0.0
+                    value = '' if field in ('state', 'key_mode', 'tonal_center', 'exclusion_reason') else 0.0
                 messages.append((prefix + '/' + field, value))
                 messages.append((prefix + '/' + field + '_valid', int(field_valid)))
             if name == 'key_clarity':
@@ -116,6 +122,9 @@ class OscSender:
             messages.append(('/prin/event/attack', [self.sent_events + offset,
                 float(event['attack_time_seconds']), float(event['confirmation_time_seconds']),
                 float(event['strength'])]))
+        for beat in beats:
+            messages.append(('/prin/event/beat', [beat['frame_index'], beat['time_seconds'],
+                beat['confirmation_time_seconds'], beat['tempo_bpm'], beat['pulse_segment']]))
         packet = osc_bundle(messages)
         if len(packet) > 65507:
             raise ValueError('OSC bundle exceeds UDP payload limit')
