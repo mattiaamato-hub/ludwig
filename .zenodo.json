@@ -1,0 +1,20 @@
+{
+  "title": "LUDWIG Music Features Extraction (Live)",
+  "upload_type": "software",
+  "description": "Live feature extraction pipeline for the LUDWIG research project (mattiaamato-hub/ludwig).",
+  "creators": [
+    {
+      "name": "Amato, Mattia",
+      "affiliation": "Conservatorio Rinaldo Franci di Siena, Conservatorio Pietro Mascagni di Livorno",
+      "orcid": "0009-0002-1753-2540"
+    }
+  ],
+  "license": "mit",
+  "keywords": [
+    "LUDWIG",
+    "music features extraction",
+    "live pipeline",
+    "research software"
+  ],
+  "access_right": "open"
+}

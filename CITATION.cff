@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+title: "LUDWIG Music Features Extraction (Live)"
+version: "1.1.0"
+date-released: "2026-12-29"
+repository-code: "https://github.com/mattiaamato-hub/ludwig"
+license: MIT
+authors:
+  - family-names: "Amato"
+    given-names: "Mattia"
+    affiliation: "Conservatorio Rinaldo Franci di Siena, Conservatorio Pietro Mascagni di Livorno"
+    orcid: "https://orcid.org/0009-0002-1753-2540"
+keywords:
+  - LUDWIG
+  - feature extraction
+  - live pipeline
+  - research software
